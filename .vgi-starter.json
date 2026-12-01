@@ -1,7 +1,7 @@
 {
   "template": "vgi-starter-typescript",
   "lang": "typescript",
-  "template_version": "1.4.0",
+  "template_version": "1.4.1",
   "template_commit": "0000000000000000000000000000000000000000",
   "post_init": [
     "bun install",

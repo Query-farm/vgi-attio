@@ -1,14 +1,23 @@
 <!-- managed-by: vgi-starters (edit upstream in shared/README.md.tmpl, then run tools/render.py) -->
 <p align="center">
-  <img src="https://query.farm/media-kit/products/vgi/vgi-logo.png" alt="Vector Gateway Interface (VGI)" width="320">
+  <a href="https://query.farm">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://query.farm/media-kit/logo/wordmark-dark.svg">
+      <img src="https://query.farm/media-kit/logo/wordmark-light.svg" alt="Query.Farm" width="300">
+    </picture>
+  </a>
 </p>
 
-<p align="center"><em>A Query.Farm VGI worker for DuckDB, written in TypeScript.</em></p>
+<h1 align="center">VGI Starter Worker — TypeScript</h1>
 
-# VGI Starter Worker — TypeScript
+<p align="center">
+  <a href="https://github.com/Query-farm/vgi-starter-typescript/actions/workflows/ci.yml"><img src="https://github.com/Query-farm/vgi-starter-typescript/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Query-farm/vgi-starter-typescript/releases/latest"><img src="https://img.shields.io/github/v/release/Query-farm/vgi-starter-typescript?sort=semver&color=45632F" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Query-farm/vgi-starter-typescript" alt="License"></a>
+  <a href="https://query.farm/vgi/"><img src="https://query.farm/media-kit/shields/vgi-worker.svg" alt="vgi worker: query.farm" height="20"></a>
+</p>
 
-[![CI](https://github.com/Query-farm/vgi-starter-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/Query-farm/vgi-starter-typescript/actions/workflows/ci.yml)
-[![vgi worker: query.farm](https://query.farm/media-kit/shields/vgi-worker.svg)](https://query.farm)
+<p align="center"><b>vgi-starter-typescript</b> · a <a href="https://query.farm/vgi/">VGI</a> worker for DuckDB, written in TypeScript, by <a href="https://query.farm">Query.Farm</a></p>
 
 [VGI](https://query.farm/vgi) lets DuckDB call functions that live in a separate
 process: your code, in any language, exposed as ordinary SQL. This worker adds
@@ -19,6 +28,15 @@ three example functions that you rename and replace with your own:
 | `greet(name)` / `greet(name, style)` | scalar | vectorize over a column, overload, constrain a constant |
 | `sequence_table(count, step := 1)` | table | stream rows in batches, take named arguments |
 | `fetch_items(base_url, page_size := 100)` | table | page through a REST API, retry, read a secret |
+
+<p align="center">
+  <a href="https://query.farm/products/orchard/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://query.farm/media-kit/products/orchard/orchard-banner-dark.png">
+      <img src="https://query.farm/media-kit/products/orchard/orchard-banner-light.png" alt="Documentation and hosting on Orchard: every function and table with runnable examples; run it yourself or let Query.Farm host it" width="640">
+    </picture>
+  </a>
+</p>
 
 <!-- template-only:start -->
 ## Use this template
@@ -310,12 +328,17 @@ prompt:
 `make template-diff` shows what changed upstream (CI, docs, examples) since your copy was
 made. Your copy records its template version in `.vgi-starter.json`.
 
-## Learn more
+## Documentation
 
+- [Orchard](https://query.farm/products/orchard/): the directory of published VGI workers, with runnable examples and hosting. Once your worker is listed, link its Orchard page here.
 - [What is VGI?](https://query.farm/vgi) · [Getting started](https://query.farm/vgi/getting-started) · [Building a worker](https://query.farm/vgi/building-a-worker)
 - [TypeScript SDK docs](https://query.farm/vgi/docs/typescript/): [scalar tutorial](https://query.farm/vgi/docs/typescript/tutorial/scalar/), [table tutorial](https://query.farm/vgi/docs/typescript/tutorial/table/)
 - [Distributing a worker](https://query.farm/vgi/distributing-a-worker) · [Choosing a language](https://query.farm/vgi/languages) · [llms.txt](https://query.farm/vgi/llms.txt)
 - SDK source: [@query-farm/vgi](https://github.com/Query-farm/vgi-typescript) · RPC layer: [https://vgi-rpc-typescript.query.farm](https://vgi-rpc-typescript.query.farm)
+
+<p align="center">
+  <a href="https://query.farm/vgi/"><img src="https://query.farm/media-kit/products/vgi/vgi-logo.png" alt="VGI: Vector Gateway Interface" width="160"></a>
+</p>
 
 ## Support
 
