@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Attio CRM as SQL through VGI: typed records, custom objects, lists, schema discovery and filter pushdown.",
