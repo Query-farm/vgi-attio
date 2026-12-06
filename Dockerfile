@@ -4,18 +4,19 @@
 #   The health check uses HEAD /health: hosted mode leaves only that open without a Pass.)
 #   docker run -p 8000:8000 IMAGE         -> HTTP on $PORT (default 8000; GET /health)
 #   docker run -i IMAGE stdio             -> stdio worker, for DuckDB on the same host
-FROM oven/bun:1.3-slim
+FROM oven/bun:1.3.14-slim
 
 ARG VERSION=0.0.0
 ARG GIT_COMMIT=unknown
-LABEL org.opencontainers.image.title="vgi-starter-worker" \
-      org.opencontainers.image.description="A VGI worker for DuckDB" \
-      org.opencontainers.image.source="https://github.com/Query-farm/vgi-starter-typescript" \
+LABEL org.opencontainers.image.title="vgi-attio-worker" \
+      org.opencontainers.image.description="Attio CRM records and lists as SQL through VGI" \
+      org.opencontainers.image.source="https://github.com/Query-farm/vgi-attio" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${GIT_COMMIT}" \
       org.opencontainers.image.licenses="0BSD"
 
 ENV NODE_ENV=production PORT=8000
+ENV VGI_WORKER_SQLITE_PATH=/data/vgi_storage.db
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -25,6 +26,7 @@ COPY src ./src
 COPY bin ./bin
 
 # Run as an unprivileged user (the base image ships `bun`, uid 1000).
+RUN mkdir -p /data && chown bun:bun /data && chmod 700 /data
 USER bun
 
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

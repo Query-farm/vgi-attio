@@ -1,16 +1,24 @@
-# Private graders for the public vgi.agent_test_tasks in the worker's catalog metadata.
-# `vgi-lint lint --ai` runs an agent on each prompt and grades it with check_sql.
-# See https://github.com/Query-farm/vgi-lint-check (VGI920).
+# Graders for the public tasks advertised in src/meta.ts; run with a configured workspace.
 tasks:
-  - name: formal_greeting
-    reference_sql: SELECT starter.main.greet('Grace', 'formal') AS greeting
-  - name: sum_of_squares
-    reference_sql: SELECT sum(squared) AS total FROM starter.main.sequence_table(10)
-  - name: stepped_sequence
-    reference_sql: SELECT n FROM starter.main.sequence_table(4, step := 5) ORDER BY n
-  # Reads the public demo API (https://vgi-starter-api.query-farm.services/v1).
-  - name: items_per_category
-    check_sql: >-
-      SELECT count(*) = 3 AND sum(items) = 25
-      FROM (SELECT category, count(*) AS items
-            FROM starter.main.fetch_items('https://vgi-starter-api.query-farm.services/v1') GROUP BY category)
+  - name: company_count
+    reference_sql: SELECT count(*) AS companies FROM attio.main.records('companies')
+  - name: object_discovery
+    reference_sql: SELECT api_slug FROM attio.meta.objects ORDER BY api_slug
+  - name: company_attributes
+    reference_sql: SELECT api_slug, attribute_type FROM attio.main.attributes('objects', 'companies') ORDER BY api_slug
+  - name: sales_parents
+    reference_sql: SELECT parent_object, count(*) AS entries FROM attio.main.entries('sales') GROUP BY parent_object ORDER BY parent_object
+
+  - name: list_discovery
+    reference_sql: SELECT api_slug FROM attio.meta.lists ORDER BY api_slug
+  - name: member_directory
+    reference_sql: SELECT email_address FROM attio.meta.members ORDER BY email_address
+  - name: type_reference
+    reference_sql: SELECT sql_type FROM attio.meta.attribute_types WHERE attribute_type = 'number'
+
+  - name: table_relationships
+    reference_sql: SELECT count(*) FROM attio.objects.people p JOIN attio.objects.companies c ON p.company.target_record_id = c.record_id
+  - name: empty_object_tables
+    reference_sql: SELECT 'projects' AS object_name, count(*) AS records FROM attio.objects.projects UNION ALL SELECT 'many_fields', count(*) FROM attio.objects.many_fields ORDER BY object_name
+  - name: list_table
+    reference_sql: SELECT count(*) AS entries FROM attio.lists.sales

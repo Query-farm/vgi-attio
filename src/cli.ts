@@ -7,7 +7,7 @@
  *   --debug | --log-level LEVEL      log verbosity (stderr)
  *
  * The SDK's `Worker.run()` handles stdio and `--unix`; HTTP is served by the
- * SDK's `serveVgiWorker`, which also answers `GET /health`.
+ * SDK's `createVgiWorkerFetch`, which also answers `GET /health`.
  */
 
 import {
@@ -17,7 +17,8 @@ import {
   ReadOnlyCatalogInterface,
   Worker,
 } from "@query-farm/vgi";
-import { serveVgiWorker } from "@query-farm/vgi/serve";
+import { createVgiWorkerFetch } from "@query-farm/vgi/serve";
+import { httpAuthentication, httpRequestSignal } from "./http-context.ts";
 import { log, parseLevel, setLogLevel } from "./log.ts";
 
 const HELP = `usage: <worker> [--http [--host HOST] [--port PORT]] [--unix PATH] [--debug | --log-level LEVEL]
@@ -130,7 +131,7 @@ export function serve(
     return;
   }
 
-  const server = serveVgiWorker({
+  const handler = createVgiWorkerFetch({
     name: catalog.name,
     doc: options.doc,
     version: options.version,
@@ -141,6 +142,16 @@ export function serve(
     port: args.port,
     quiet: true,
     argv: args.rest,
+    authenticate: httpAuthentication(args.host),
+    corsOrigins: process.env.CORS_ORIGINS ?? null,
+  });
+  const server = Bun.serve({
+    hostname: args.host,
+    port: args.port,
+    // RPC calls may spend time honoring Attio rate limits. Cancellation comes
+    // from request.signal; an idle socket timeout must not abandon a write.
+    idleTimeout: 0,
+    fetch: (request) => httpRequestSignal.run(request.signal, () => handler(request)),
   });
   // The one line HTTP mode prints on stdout: test harnesses and process
   // managers read the bound port from it.

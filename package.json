@@ -2,7 +2,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A VGI worker for DuckDB, generated from the Query.Farm VGI starter template.",
+  "description": "Attio CRM as SQL through VGI: typed records, custom objects, lists, schema discovery and filter pushdown.",
   "license": "0BSD",
   "scripts": {
     "typecheck": "tsc --noEmit",

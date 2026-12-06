@@ -1,0 +1,20 @@
+services:
+  attio:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      ATTIO_HTTP_TOKEN: ${ATTIO_HTTP_TOKEN:?Set a separate worker access token of at least 32 characters}
+      VGI_SIGNING_KEY: ${VGI_SIGNING_KEY:?Set a persistent 64-character hex signing key}
+    volumes:
+      - attio-state:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+volumes:
+  attio-state:

@@ -1,0 +1,538 @@
+# Attio REST v2 integration: run unchanged over stdio, launch and HTTP.
+require vgi
+
+require-env ATTIO_WORKER
+
+require-env ATTIO_MOCK_API
+
+require-env ATTIO_MOCK_API_AUTH
+
+statement ok
+ATTACH 'attio' (TYPE vgi, LOCATION '{ATTIO_WORKER}');
+
+statement error
+SELECT count(*) FROM attio.main.records('companies');
+----
+<REGEX>:.*
+
+query I
+SELECT count(*) FROM attio.meta.attribute_types;
+----
+17
+
+query T
+SELECT sql_type FROM attio.meta.attribute_types WHERE attribute_type = 'number';
+----
+DOUBLE
+
+statement ok
+CREATE SECRET attio_test (TYPE attio, TOKEN 'test-token', API_URL '{ATTIO_MOCK_API}/v2');
+
+query T
+SELECT api_slug FROM attio.meta.objects ORDER BY api_slug;
+----
+companies
+many_fields
+people
+projects
+
+query TT
+SELECT api_slug, name FROM attio.meta.lists;
+----
+sales	Sales
+
+query T
+SELECT email_address FROM attio.meta.members;
+----
+ada@example.test
+
+query I
+SELECT count(*) FROM attio.main.attributes('objects','many_fields');
+----
+103
+
+query T
+SELECT column_name FROM attio.main.attributes('objects','companies') WHERE api_slug = 'record_id';
+----
+attribute_record_id
+
+query IR
+SELECT count(*), sum(score) FROM attio.main.records('companies', page_size := 4);
+----
+25	300.0
+
+# Exactly full pages require a final empty page.
+query I
+SELECT count(*) FROM attio.main.records('companies', page_size := 5);
+----
+25
+
+query I
+SELECT count(*) FROM attio.main.records('companies');
+----
+25
+
+query I
+SELECT count(*) FROM attio.main.records('projects');
+----
+0
+
+query I
+SELECT count(*) FROM attio.main.records('companies', page_size := 2) WHERE score > 20;
+----
+4
+
+query I
+SELECT count(*) FROM attio.main.records('companies', page_size := 2) WHERE score IS NULL;
+----
+1
+
+# Mock string equality is deliberately broader; the worker must recheck it.
+query I
+SELECT count(*) FROM attio.main.records('companies') WHERE name = 'ACME';
+----
+0
+
+query I
+SELECT count(*) FROM attio.main.records('companies') WHERE active;
+----
+12
+
+query I
+SELECT count(*) FROM attio.main.records('companies', page_size := 2) WHERE name NOT IN ('Acme','Company 02');
+----
+23
+
+query T
+SELECT name FROM attio.main.records('companies', page_size := 2) WHERE score IS NULL OR name = 'Acme' ORDER BY name;
+----
+Acme
+Company 25
+
+query T
+SELECT name FROM attio.main.records('companies', page_size := 2) WHERE score > 20 AND score < 24 ORDER BY name;
+----
+Company 21
+Company 22
+Company 23
+
+query I
+SELECT count(*) FROM attio.main.records('companies', filter_json := '{"score":{"$gte":23}}', page_size := 1);
+----
+2
+
+query T
+SELECT name FROM attio.main.records('companies', sorts_json := '[{"attribute":"score","direction":"desc"}]', filter_json := '{"score":{"$gt":22}}', page_size := 1) ORDER BY name;
+----
+Company 23
+Company 24
+
+# LIMIT stays above residual filtering. A premature remote limit loses this row.
+query T
+SELECT name FROM attio.main.records('companies', page_size := 2) WHERE score IS NULL LIMIT 1;
+----
+Company 25
+
+query T
+SELECT p.name.full_name || ' / ' || c.name FROM attio.main.records('people') p JOIN attio.main.records('companies') c ON p.company.target_record_id = c.record_id ORDER BY p.name.full_name;
+----
+Person 1 / Acme
+Person 2 / Company 02
+Person 3 / Company 03
+
+query TTI
+SELECT stage.title, tags[1].title, count(*) FROM attio.main.entries('sales', page_size := 1) GROUP BY ALL;
+----
+Lead	Priority	3
+
+query I
+SELECT count(*) FROM attio.main.entries('sales') s JOIN attio.main.records('companies') c ON s.parent_record_id = c.record_id;
+----
+3
+
+query TTRTTT
+SELECT renewal::VARCHAR, last_seen::VARCHAR, revenue.currency_value, revenue.currency_code, segment.title, location.locality FROM attio.main.records('companies') WHERE name = 'Acme';
+----
+2027-02-03	2026-01-01 12:00:00.123456+00	1234.5	USD	Enterprise	New York
+
+query TTT
+SELECT domains[1], attribute_record_id, owner.referenced_actor_type FROM attio.main.records('companies') WHERE name = 'Acme';
+----
+company1.test	external-1	workspace-member
+
+query IT
+SELECT len(domains), renewal::VARCHAR FROM attio.main.records('companies') WHERE name = 'Company 25';
+----
+0	NULL
+
+query T
+SELECT interaction.interacted_at::VARCHAR FROM attio.main.records('companies') WHERE name = 'Acme';
+----
+2026-01-01 12:00:00.123456+00
+
+statement error
+SELECT * FROM attio.main.records('companies', page_size := 0);
+----
+<REGEX>:.*
+
+statement error
+SELECT * FROM attio.main.records('companies', page_size := 501);
+----
+<REGEX>:.*
+
+statement error
+SELECT * FROM attio.main.records('companies', filter_json := '[]');
+----
+<REGEX>:.*
+
+statement error
+SELECT * FROM attio.main.records('companies', sorts_json := '{}');
+----
+<REGEX>:.*
+
+statement error
+SELECT * FROM attio.main.records(NULL);
+----
+<REGEX>:.*
+
+statement error
+SELECT * FROM attio.main.records('missing');
+----
+404
+
+statement error
+SELECT count(*) FROM attio.main.records('malformed');
+----
+response.data
+
+statement ok
+DROP SECRET attio_test;
+
+statement ok
+CREATE SECRET attio_test (TYPE attio, TOKEN 'wrong-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2');
+
+statement error
+SELECT count(*) FROM attio.main.records('companies');
+----
+401
+
+statement ok
+DROP SECRET attio_test;
+
+statement ok
+CREATE SECRET attio_test (TYPE attio, TOKEN 'test-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2');
+
+query I
+SELECT count(*) FROM attio.main.records('companies', page_size := 3);
+----
+25
+
+# A different catalog alias resolves the same functions and credentials.
+statement ok
+ATTACH 'attio' AS crm (TYPE vgi, LOCATION '{ATTIO_WORKER}');
+
+query I
+SELECT count(*) FROM crm.main.records('companies');
+----
+25
+
+statement ok
+DETACH crm;
+
+# The primary interface consists of real catalog tables, with attach-scoped schemas.
+statement ok
+ATTACH 'attio' AS tables_crm (TYPE vgi, LOCATION '{ATTIO_WORKER}', TOKEN 'test-token', API_URL '{ATTIO_MOCK_API}/v2');
+
+query TTI
+SELECT schema_name, table_name, column_count FROM duckdb_tables() WHERE database_name = 'tables_crm' AND schema_name IN ('objects','lists') ORDER BY 1,2;
+----
+lists	sales	9
+objects	companies	20
+objects	many_fields	109
+objects	people	10
+objects	projects	7
+
+query I
+SELECT count(*) FROM duckdb_columns() WHERE database_name = 'tables_crm' AND schema_name IN ('objects','lists') AND coalesce(comment,'') = '';
+----
+0
+
+query I
+SELECT count(*) FROM duckdb_views() WHERE database_name = 'tables_crm';
+----
+0
+
+query I
+SELECT count(*) FROM duckdb_functions() WHERE database_name = 'tables_crm' AND function_name IN ('records_scan','entries_scan');
+----
+0
+
+query I
+SELECT strpos(options::VARCHAR, 'test-token') FROM duckdb_databases() WHERE database_name = 'tables_crm';
+----
+0
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies;
+----
+25
+
+query I
+SELECT count(*) FROM tables_crm.objects.projects;
+----
+0
+
+query I
+SELECT count(*) FROM tables_crm.objects.many_fields;
+----
+0
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies WHERE score > 20;
+----
+4
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies WHERE name = 'ACME';
+----
+0
+
+query T
+SELECT name FROM tables_crm.objects.companies WHERE score IS NULL LIMIT 1;
+----
+Company 25
+
+query I
+SELECT count(*) FROM tables_crm.objects.people p JOIN tables_crm.objects.companies c ON p.company.target_record_id = c.record_id;
+----
+3
+
+query I
+SELECT count(*) FROM tables_crm.lists.sales s JOIN tables_crm.objects.companies c ON s.parent_record_id = c.record_id;
+----
+3
+
+query TTT
+SELECT last_seen::VARCHAR, revenue.currency_code, domains[1] FROM tables_crm.objects.companies WHERE name = 'Acme';
+----
+2026-01-01 12:00:00.123456+00	USD	company1.test
+
+# Simultaneous attaches have independent table selections and metadata.
+statement ok
+ATTACH 'attio' AS selected_crm (TYPE vgi, LOCATION '{ATTIO_WORKER}', TOKEN 'test-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2', OBJECTS 'projects', LISTS '');
+
+query T
+SELECT table_name FROM duckdb_tables() WHERE database_name = 'selected_crm' AND schema_name IN ('objects','lists') ORDER BY table_name;
+----
+projects
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies;
+----
+25
+
+statement error
+SELECT * FROM selected_crm.objects.companies;
+----
+<REGEX>:.*
+
+# SQL secrets must not switch the workspace of an already attached table.
+statement ok
+CREATE OR REPLACE SECRET attio_test (TYPE attio, TOKEN 'wrong-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2');
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies;
+----
+25
+
+query I
+SELECT count(*) FROM tables_crm.main.records('companies', page_size := 3);
+----
+25
+
+statement error
+SELECT count(*) FROM attio.main.records('companies');
+----
+401
+
+statement ok
+CREATE OR REPLACE SECRET attio_test (TYPE attio, TOKEN 'test-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2');
+
+statement error
+ATTACH 'attio' AS invalid_selection (TYPE vgi, LOCATION '{ATTIO_WORKER}', TOKEN 'test-token', API_URL '{ATTIO_MOCK_API}/v2', OBJECTS 'unknown');
+----
+unknown slug
+
+statement error
+ATTACH 'attio' AS invalid_token (TYPE vgi, LOCATION '{ATTIO_WORKER}', TOKEN 'wrong-token', API_URL '{ATTIO_MOCK_API}/v2');
+----
+401
+
+statement error
+INSERT INTO tables_crm.objects.companies (record_id) VALUES ('not-a-real-id');
+----
+<REGEX>:.*
+
+# SQL writes use the attachment credential even when a conflicting secret exists.
+statement ok
+CREATE OR REPLACE SECRET attio_test (TYPE attio, TOKEN 'wrong-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2');
+
+query I
+INSERT INTO tables_crm.objects.companies (name,score,domains,active,renewal,last_seen,revenue,segment)
+VALUES ('SQL temporary',7,['one.test','two.test'],false,DATE '2027-02-03',TIMESTAMPTZ '1969-12-31 23:59:59.999999+00',{'currency_value':12.5,'currency_code':'USD'},{'option_id':NULL,'title':'Enterprise'});
+----
+1
+
+query TTIT
+SELECT name,last_seen::VARCHAR,len(domains),segment.title FROM tables_crm.objects.companies WHERE name='SQL temporary';
+----
+SQL temporary	1969-12-31 23:59:59.999999+00	2	Enterprise
+
+query I
+UPDATE tables_crm.objects.companies SET domains=['replacement.test'],score=NULL WHERE name='SQL temporary';
+----
+1
+
+query ITIT
+SELECT score IS NULL,domains[1],active,revenue.currency_code FROM tables_crm.objects.companies WHERE name='SQL temporary';
+----
+true	replacement.test	false	USD
+
+query I
+INSERT INTO tables_crm.lists.sales (parent_object,parent_record_id,stage,tags)
+SELECT 'companies',record_id,{'status_id':NULL,'title':'Lead'},[{'option_id':NULL,'title':'Priority'}] FROM tables_crm.objects.companies WHERE name='SQL temporary';
+----
+1
+
+query I
+UPDATE tables_crm.lists.sales SET stage={'status_id':NULL,'title':'Won'},tags=[] WHERE parent_record_id IN (SELECT record_id FROM tables_crm.objects.companies WHERE name='SQL temporary');
+----
+1
+
+query TI
+SELECT stage.title,len(tags) FROM tables_crm.lists.sales WHERE stage.title='Won';
+----
+Won	0
+
+statement error
+UPDATE tables_crm.objects.companies SET record_id='invalid' WHERE name='SQL temporary';
+----
+read-only
+
+statement error
+UPDATE tables_crm.objects.companies SET interaction={'interaction_type':'email','interacted_at':NULL,'owner_actor':NULL} WHERE name='SQL temporary';
+----
+read-only
+
+statement error
+INSERT INTO tables_crm.objects.companies (name,domains) VALUES ('must not exist',[NULL]);
+----
+NULL array
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies WHERE name='must not exist';
+----
+0
+
+statement error
+INSERT INTO tables_crm.lists.sales (stage) VALUES ({'status_id':NULL,'title':'Lead'});
+----
+parent_object
+
+statement error
+INSERT INTO tables_crm.objects.companies (name) VALUES ('no returning') RETURNING record_id;
+----
+<REGEX>:.*
+
+statement error
+UPDATE tables_crm.objects.companies SET score=3 WHERE name='SQL temporary' RETURNING record_id;
+----
+<REGEX>:.*
+
+query I
+DELETE FROM tables_crm.lists.sales WHERE parent_record_id IN (SELECT record_id FROM tables_crm.objects.companies WHERE name='SQL temporary');
+----
+1
+
+query I
+DELETE FROM tables_crm.objects.companies WHERE name='SQL temporary';
+----
+1
+
+query I
+DELETE FROM tables_crm.objects.companies WHERE name='SQL temporary';
+----
+0
+
+query I
+SELECT count(*) FROM tables_crm.objects.companies;
+----
+25
+
+# Server rejection reports partial commits; there is no transactional rollback.
+statement error
+INSERT INTO tables_crm.objects.projects (name) VALUES ('partial committed'),('reject-write'),('not attempted');
+----
+1 write(s) confirmed
+
+query T
+SELECT name FROM tables_crm.objects.projects;
+----
+partial committed
+
+query I
+DELETE FROM tables_crm.objects.projects;
+----
+1
+
+# More than one Arrow batch and more than one remote page; changing the filter
+# column and deleting must not shift offset scans or skip matching rows.
+query I
+INSERT INTO tables_crm.objects.projects (name) SELECT 'bulk ' || i FROM range(2051) AS t(i);
+----
+2051
+
+query I
+UPDATE tables_crm.objects.projects SET name='updated bulk' WHERE starts_with(name,'bulk ');
+----
+2051
+
+query I
+SELECT count(*) FROM tables_crm.objects.projects WHERE name='updated bulk';
+----
+2051
+
+query I
+DELETE FROM tables_crm.objects.projects WHERE name='updated bulk';
+----
+2051
+
+query I
+SELECT count(*) FROM tables_crm.objects.projects;
+----
+0
+
+# INSERT SELECT of the same table has a finite, captured source.
+query I
+INSERT INTO tables_crm.objects.projects (name) VALUES ('self copy');
+----
+1
+
+query I
+INSERT INTO tables_crm.objects.projects (name) SELECT name FROM tables_crm.objects.projects;
+----
+1
+
+query I
+DELETE FROM tables_crm.objects.projects;
+----
+2
+
+statement ok
+CREATE OR REPLACE SECRET attio_test (TYPE attio, TOKEN 'test-token', API_URL '{ATTIO_MOCK_API_AUTH}/v2');
+
+statement ok
+DETACH selected_crm;
+
+statement ok
+DETACH tables_crm;

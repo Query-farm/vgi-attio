@@ -52,8 +52,9 @@ jobs:
     uses: Query-farm/vgi-actions/.github/workflows/docker-publish.yml@v1
     secrets: inherit
     with:
-      image_name: vgi-starter-worker
+      image_name: vgi-attio-worker
       # Nothing to language-import in a Bun image; the /health boot smoke still runs.
       smoke_import: ""
       health_port: "8000"
+      http_run_args: "-e ATTIO_HTTP_TOKEN=fixture-http-credential-not-for-production -e VGI_SIGNING_KEY=1717171717171717171717171717171717171717171717171717171717171717"
       version_check_cmd: "ci/check-version.sh"

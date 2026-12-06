@@ -4,13 +4,10 @@
 # contract with `vgi-lint spec`.
 
 # The worker to attach, relative to this directory. Build it first with `make build`.
-location = "bin/vgi-starter-worker"
+location = "bin/vgi-attio-worker"
 
-# template-only:start
-fail_on = "info"
-# template-only:end
 # Fail on warnings while you build. Raise this to "info" before you publish the worker.
-# fork-only: fail_on = "warning"
+fail_on = "warning"
 
 # Waive a finding only with a kind and a reason, so the waiver can be audited:
 #   domain-exemption  permanent and legitimate for this worker
@@ -25,3 +22,17 @@ ignore = [
 #   vgi-lint lint --baseline vgi-lint-baseline --update-baseline
 # and uncomment the next line. Only new findings fail after that.
 # baseline = "vgi-lint-baseline"
+
+# The REST provider lets each workspace define arbitrary attribute names and
+# types. A finite, static Markdown table cannot enumerate this function schema.
+# System columns are documented; main.attributes and DESCRIBE expose live fields.
+[per_object."attio.main.records"]
+ignore = [{ code = "VGI910", kind = "domain-exemption", reason = "Result columns depend on arbitrary per-workspace Attio attribute slugs, not a finite set of predefined variants; schema is tested through metadata binding and SQL queries." }]
+
+[per_object."attio.main.entries"]
+ignore = [{ code = "VGI910", kind = "domain-exemption", reason = "Each Attio list defines arbitrary attribute slugs and types; static variants cannot enumerate them. System columns and runtime attribute discovery are documented and tested." }]
+
+# Attribute slugs are scoped to their owning object/list in Attio. The same name
+# can intentionally mean a structured personal name, company text, or a custom type.
+[per_object."attio"]
+ignore = [{ code = "VGI205", kind = "domain-exemption", reason = "Attio attribute slugs have per-object/list meanings and types; preserving the provider schema requires allowing different types for a shared slug such as name." }]

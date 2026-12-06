@@ -5,25 +5,17 @@ HAYBARN_VERSION ?= 2.0.1rc3
 # vgi-lint is deliberately not pinned: the gate tracks the current quality bar.
 VGI_LINT        := uvx --prerelease=allow --from 'vgi-lint-check>=2,<3' vgi-lint lint
 LINT_ARGS       ?=
-WORKER          := $(CURDIR)/bin/vgi-starter-worker
+WORKER          := $(CURDIR)/bin/vgi-attio-worker
 TOOLS           := $(CURDIR)/.tools
 HAYBARN_UNITTEST := $(TOOLS)/bin/haybarn-unittest
 TRANSPORT       ?= stdio
 
 .DEFAULT_GOAL := help
-.PHONY: help build test test-unit test-sql test-sql-all lint lint-explain lint-ai fmt check run run-http debug tools template-diff clean
-# template-only:start
-.PHONY: init
-# template-only:end
+.PHONY: help build test test-stock test-live test-live-api-write test-unit test-sql test-sql-all lint lint-explain lint-ai fmt check run run-http debug tools template-diff clean
 
 help: ## List the targets
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  %-14s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
-# template-only:start
-init: ## Rename this template: make init NAME=weather
-	@test -n "$(NAME)" || { echo "usage: make init NAME=<snake_case_name>"; exit 2; }
-	uv run --no-project python scripts/vgi_template.py init $(NAME)
-# template-only:end
 
 build: ## Install the worker's dependencies into node_modules
 	bun install --frozen-lockfile
@@ -52,12 +44,12 @@ test-sql-all: ## SQL tests over every transport
 test: test-unit test-sql ## Unit + SQL tests
 
 lint-explain: build ## Metadata quality report (vgi-lint, settings in vgi-lint.toml). LINT_ARGS="--format agent" for agents
-	$(VGI_LINT) "$(WORKER)" $(LINT_ARGS)
+	uv run --no-project python ci/lint_fixture.py $(VGI_LINT) "$(WORKER)" $(LINT_ARGS)
 
 lint-ai: ## Opt-in L3 check: an agent runs vgi-agent-tests.yaml and docs are reviewed (needs the claude CLI)
 	@$(MAKE) --no-print-directory lint-explain LINT_ARGS="--ai $(LINT_ARGS)"
 
-check: lint test-unit test-sql-all lint-explain ## Everything CI runs. Done = this passes.
+check: lint test-unit test-sql-all lint-explain test-hardening ## Everything CI runs. Done = this passes.
 
 run: build ## Serve over stdio (what DuckDB launches)
 	$(WORKER)
@@ -66,7 +58,7 @@ run-http: build ## Serve over HTTP on port 8000
 	$(WORKER) --http --host 127.0.0.1 --port 8000
 
 debug: build tools ## Run one query against the worker with debug logging on stderr
-	@printf "LOAD vgi;\nATTACH 'starter' (TYPE vgi, LOCATION '$(WORKER) --debug');\nSELECT starter.main.greet('debug');\n" \
+	@printf "LOAD vgi;\nATTACH 'attio' (TYPE vgi, LOCATION '$(WORKER) --debug');\nSELECT * FROM attio.main.objects();\n" \
 	  | uvx --from haybarn-cli==$(HAYBARN_VERSION) haybarn -no-agent
 
 template-diff: ## Show upstream template changes since this project was created
@@ -74,3 +66,24 @@ template-diff: ## Show upstream template changes since this project was created
 
 clean: ## Remove build outputs and tool caches
 	rm -rf node_modules .tools dist
+
+.PHONY: test-stock
+test-stock: build ## Stock DuckDB 2.0.0 with signed VGI and the Attio fixture
+	uv run --no-project --with duckdb==2.0.0 --with pytz python test/stock_duckdb.py
+
+# Explicit opt-in only; never part of make check or CI. Prompts without echo.
+test-live: build ## Read-only live smoke test (prompts for an Attio token)
+	uv run --no-project --with duckdb==2.0.0 --with pytz python test/live_smoke.py
+
+# Explicit opt-in only: creates, updates and deletes one temporary company.
+test-live-api-write: build ## Live Attio API writes + VGI readback; prompts for a token
+	uv run --no-project --with duckdb==2.0.0 --with pytz python test/live_api_write_smoke.py
+
+# Explicit opt-in only: all mutations go through SQL; API cleanup on failure.
+.PHONY: test-live-sql-write
+test-live-sql-write: build ## Live SQL INSERT/UPDATE/DELETE of one temporary company
+	uv run --no-project --with duckdb==2.0.0 --with pytz python test/live_sql_write_smoke.py
+
+.PHONY: test-hardening
+test-hardening: build ## Stock DuckDB: HTTP auth, concurrency, interruption and crash behavior
+	uv run --no-project --with duckdb==2.0.0 --with pytz python test/hardening.py

@@ -12,18 +12,16 @@
 
 import { field, type VgiDataType, type VgiField } from "@query-farm/vgi";
 
-export const CATALOG_NAME = "starter";
+export const CATALOG_NAME = "attio";
 export const VERSION = "0.1.0";
 
-export const SOURCE_URL = "https://github.com/Query-farm/vgi-starter-typescript";
+export const SOURCE_URL = "https://github.com/Query-farm/vgi-attio";
 
 /**
  * Categories group functions in docs and agent tools. Every object's
  * `vgi.category` must name one of these.
  */
 export const SCHEMA_CATEGORIES = [
-  { name: "text", title: "Text", description: "Functions that build or transform strings." },
-  { name: "generators", title: "Generators", description: "Table functions that generate rows." },
   { name: "api", title: "REST APIs", description: "Table functions that read from HTTP APIs." },
 ] as const;
 
@@ -49,6 +47,7 @@ export function objectTags(opts: {
 }): Record<string, string> {
   return {
     "vgi.title": opts.title,
+    domain: "crm",
     "vgi.category": opts.category,
     "vgi.keywords": keywordsArray(opts.keywords),
     "vgi.doc_llm": opts.docLlm,
@@ -62,94 +61,78 @@ export function column(name: string, type: VgiDataType, comment: string, nullabl
 }
 
 export const CATALOG_DOC_LLM =
-  "An example VGI worker generated from the Query.Farm starter template. It shows the three shapes " +
-  "most workers need: a vectorized scalar function with an overload, a deterministic table " +
-  "function with a named default argument, and a table function that pages through a REST API with " +
-  "retries and an optional bearer token taken from a DuckDB secret or an environment variable. " +
-  "Replace them with your own functions; keep the metadata complete so agents can discover and " +
-  "call them.";
-
+  "Read Attio CRM data through REST API v2: objects and lists are typed catalog tables discovered at ATTACH. Includes object/list " +
+  "discovery, attribute schemas, and workspace members. Standard and custom objects share the same " +
+  "records(identifier) interface. Columns preserve arrays and structured relationships. Requires an " +
+  "TOKEN attach option or ATTIO_API_TOKEN for table discovery; parameterized functions also support an attio DuckDB secret. API reads use bounded retries and " +
+  "offset pagination; scans are not transactionally consistent. Object/list tables accept INSERT, UPDATE and DELETE with affected-row counts (no RETURNING). Writes commit per row without rollback; only 429 rejections are retried. Native SQL is not used.";
 export const CATALOG_DOC_MD =
-  "# VGI starter worker\n\n" +
-  "**An example [VGI](https://query.farm/vgi) worker that brings custom functions into DuckDB " +
-  "SQL.** It was generated from the Query.Farm starter template and is meant to be renamed and " +
-  "rewritten: every function here demonstrates one pattern you will reuse, from vectorized scalars " +
-  "and streaming table functions to a REST API reader that retries politely and reads a bearer " +
-  "token from a DuckDB secret or the environment.\n\n" +
-  "The worker speaks [Apache Arrow](https://arrow.apache.org/) to [DuckDB](https://duckdb.org/) " +
-  "over stdin/stdout, a Unix socket, or HTTP, so the same code runs as a local subprocess or a " +
-  "hosted service. See the " +
-  "[VGI documentation](https://query.farm/vgi/docs/) to learn more.";
-
-// The catalog comment is the one-line description directories show: one plain
-// paragraph, no Markdown, no function list. The long overview is CATALOG_DOC_MD.
+  "# Attio CRM as SQL\n\n" +
+  CATALOG_DOC_LLM +
+  "\n\n" +
+  "## Data model\n\nUse typed workspace data to analyze sales pipelines, join contacts to companies, " +
+  "and combine CRM data with local files. Object attributes describe customer facts; list-specific " +
+  "attributes describe a business process. Arrays and relationship identifiers are preserved.\n\n" +
+  "## Authentication and consistency\n\nUse a workspace API key or pre-issued OAuth token with read scopes, plus record_permission:read-write or list_entry:read-write for mutations. " +
+  "Paginated reads reflect live data, without a cross-page snapshot. Reattach to refresh table schemas; parameterized functions bind fresh metadata. " +
+  "See [Attio REST API](https://docs.attio.com/rest-api/overview) and " +
+  "[authentication](https://docs.attio.com/rest-api/guides/authentication).";
 export const CATALOG_COMMENT =
-  "An example VGI worker from the Query.Farm starter template that adds a greeting scalar, a " +
-  "sequence generator and a paginated REST API reader to DuckDB SQL. Rename it and replace them " +
-  "with your own functions.";
-
-export const SCHEMA_COMMENT =
-  "The starter template's example functions, one per common worker pattern: a scalar, a table " +
-  "function and a REST API reader.";
-
+  "Read Attio CRM records, custom objects, list entries and workspace metadata from SQL, with typed " +
+  "attributes, relationship IDs, pagination and conservative filter pushdown.";
+export const SCHEMA_COMMENT = "Read-only Attio CRM queries and workspace metadata discovery.";
 export const SCHEMA_DOC_LLM =
-  "The `main` schema holds the starter template's example functions, one per common worker " +
-  "pattern. `greet(name)` and `greet(name, style)` are vectorized scalars: use them inside a " +
-  "projection or predicate, one result per row; `style` is a constant that must be 'casual' or " +
-  "'formal'. `sequence_table(count, step := 1)` is a deterministic table function that returns " +
-  "`count` rows of `(n, squared)`; use it for demos, tests, and as a template for generators. " +
-  "`fetch_items(base_url, page_size := 100)` reads every item from a paginated JSON REST API as " +
-  "`(id, name, category, price)` rows, streaming one page per batch, retrying rate-limited " +
-  "requests, and authenticating with a `starter_api` DuckDB secret or the `STARTER_API_TOKEN` " +
-  "environment variable. Scalars cannot take named arguments; table functions can.";
-
+  "Parameterized readers for live Attio CRM data and attribute discovery. Pass an object or list " +
+  "identifier to bind its workspace-specific columns. Use this schema when exploring custom entities " +
+  "or applying native API filters. Typed values preserve relationships and multiplicity; raw JSON " +
+  "retains provenance. Authentication uses the TOKEN attach option, an attio secret, or ATTIO_API_TOKEN. Reads are not snapshots.";
 export const SCHEMA_DOC_MD =
-  "## main\n\n" +
-  "The starter template's example functions, one per common worker pattern.\n\n" +
-  "- **Scalars** answer one question per row and slot into a projection or predicate.\n" +
-  "- **Table functions** return sets of rows, streamed to DuckDB in Arrow batches.\n" +
-  "- **REST readers** page through an HTTP API and authenticate with a DuckDB secret.";
-
+  "## Live CRM queries\n\n" +
+  SCHEMA_DOC_LLM +
+  "\n\n" +
+  "### Values and limits\n\nMissing scalars become `NULL`, absent multiselect values become empty arrays. " +
+  "Unknown types are retained as JSON text. Pagination streams bounded batches; unsupported predicates " +
+  "are evaluated locally. The underlying API does not support projecting a subset of attributes.";
 export const AGENT_TEST_TASKS = [
-  { name: "formal_greeting", prompt: "Using the starter worker, greet the name 'Grace' formally." },
   {
-    name: "sum_of_squares",
+    name: "table_relationships",
     prompt:
-      "Using the starter worker, what is the sum of the squared column for the first 10 rows " +
-      "of the sequence with the default step?",
+      "Count people with a matching company by joining the people and companies tables through the company record reference.",
   },
   {
-    name: "stepped_sequence",
-    prompt: "List the n values of a 4-row sequence that steps by 5, in ascending order.",
-  },
-  {
-    name: "items_per_category",
+    name: "empty_object_tables",
     prompt:
-      "The items API is running at https://vgi-starter-api.query-farm.services/v1. How many items does it have in each category?",
+      "Report record counts for the projects and many_fields custom object tables, retaining zero counts for empty objects.",
   },
-];
+  { name: "list_table", prompt: "Count entries in the sales list table." },
+  { name: "list_discovery", prompt: "List Attio list slugs in alphabetical order." },
+  { name: "member_directory", prompt: "List workspace member email addresses alphabetically." },
+  { name: "type_reference", prompt: "Find the SQL type used for an Attio number attribute." },
 
+  { name: "company_count", prompt: "Count all company records in this Attio workspace." },
+  { name: "object_discovery", prompt: "List the available Attio object API slugs in alphabetical order." },
+  { name: "company_attributes", prompt: "List company attribute slugs and their Attio types, sorted by slug." },
+  { name: "sales_parents", prompt: "Count entries in the sales list by parent object, sorted by parent object." },
+];
 export const CATALOG_TAGS: Record<string, string> = {
-  "vgi.title": "VGI Starter Worker",
-  "vgi.subtitle": "Example DuckDB functions to rename and replace: a scalar, a table function and a REST API reader.",
+  "vgi.title": "Attio CRM",
+  "vgi.subtitle": "Query CRM records, custom objects and lists with typed SQL columns.",
   "vgi.doc_llm": CATALOG_DOC_LLM,
   "vgi.doc_md": CATALOG_DOC_MD,
   "vgi.source_url": SOURCE_URL,
   "vgi.icon_url": "https://query.farm/media-kit/products/vgi/vgi-logo.png",
   "vgi.license": "0BSD",
   "vgi.author": "Query.Farm",
-  "vgi.copyright": "Copyright 2026 Query.Farm LLC",
-  "vgi.keywords": keywordsArray("vgi, duckdb, starter template, example worker, rest api, table function"),
-  "vgi.support_contact": `${SOURCE_URL}/issues`,
-  "vgi.support_policy_url": `${SOURCE_URL}#support`,
-  // Public analyst tasks for `vgi-lint simulate`; private graders live in vgi-agent-tests.yaml.
+  "vgi.copyright": "Copyright 2026 Query Farm LLC",
+  "vgi.keywords": keywordsArray("attio, crm, people, companies, deals, custom objects, lists, sql, rest api"),
+  "vgi.support_contact": "hello@query.farm",
+  "vgi.support_policy_url": "https://query.farm",
   "vgi.agent_test_tasks": JSON.stringify(AGENT_TEST_TASKS),
 };
-
 export const SCHEMA_TAGS: Record<string, string> = {
-  "vgi.title": "Starter Functions",
-  domain: "examples",
-  "vgi.keywords": keywordsArray("greeting, sequence, generator, rest api, pagination"),
+  "vgi.title": "Attio queries and discovery",
+  domain: "crm",
+  "vgi.keywords": keywordsArray("attio, records, lists, metadata, relationships, pagination"),
   "vgi.doc_llm": SCHEMA_DOC_LLM,
   "vgi.doc_md": SCHEMA_DOC_MD,
   "vgi.categories": JSON.stringify(SCHEMA_CATEGORIES),
