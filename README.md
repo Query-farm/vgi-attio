@@ -36,15 +36,12 @@ tables and functions. Written in TypeScript; works with DuckDB and Haybarn.
 
 ## Quick start
 
-In **DuckDB 2.0.1**, attach the release for your platform. Replace the token
+In **DuckDB 2.0.1 or newer**, attach the release for your platform. Replace the token
 placeholder with your Attio API key:
 
 ```sql
-SET allow_extension_repositories = 'allowed';
-CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm
-  WITH PREFIX 'https://duckdb-extensions.query.farm';
-INSTALL vgi FROM query_farm;
-LOAD vgi FROM query_farm;
+CREATE EXTENSION REPOSITORY IF NOT EXISTS query.farm;
+INSTALL AND LOAD vgi FROM query.farm;
 
 ATTACH 'attio' (TYPE vgi,
   LOCATION 'github-auto://Query-farm/vgi-attio@v0.1.0',
@@ -64,6 +61,8 @@ FROM attio.objects.people p
 JOIN attio.objects.companies c ON p.company.target_record_id = c.record_id
 LIMIT 10;
 ```
+
+In later DuckDB sessions, use `LOAD vgi FROM query.farm;` before attaching.
 
 For **Haybarn 2.0.1rc3**, use `INSTALL vgi FROM community; LOAD vgi;`, then the same
 attachment and queries. `OBJECTS` and `LISTS` accept comma-separated slugs, `'*'`
